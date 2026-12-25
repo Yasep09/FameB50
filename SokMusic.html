@@ -2,8 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Musik Wawan</title>
-<meta name="claude:search" content="Prototipe aplikasi musik dengan playlist dan lirik berjalan. Lagu dan liriknya contoh. Tampilan penuh warna bergaya glassmorphism.">
+<title>SokMusic</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Fraunces:wght@400;600&display=swap">
 <style>
@@ -23,7 +22,7 @@ button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .row{display:flex;align-items:center;gap:14px;text-align:left;padding:12px}
 .art{width:56px;height:56px;flex:none;border-radius:16px}
 .row small{display:block;color:var(--dim)}
-.lyr{border:1px solid rgba(255,255,255,.38);border-radius:32px;background:var(--glass);backdrop-filter:blur(22px);padding:24px;min-height:320px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.lyr{border:1px solid rgba(255,255,255,.38);border-radius:32px;background:var(--glass);backdrop-filter:blur(22px);padding:24px;height:340px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:22px}
 .lyr div{font-size:1.35rem;color:var(--dim);transition:font-size .3s}
 .lyr div.on{font-size:2rem;font-weight:600;color:var(--hi)}
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.3)}
@@ -34,48 +33,132 @@ button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 </head>
 <body>
 <main>
-<section id="login">
-<h1>Lagumu, liriknya, satu tempat.</h1>
-<p>Ini prototipe: akun Spotify belum benar-benar tersambung, dan lagu belum mengeluarkan suara.</p>
-<button class="main" id="connect">Coba dengan data contoh</button>
-</section>
-<section id="home" hidden>
-<h1>Playlist kamu</h1>
-<div id="lists" style="display:contents"></div>
-</section>
-<section id="songs" hidden>
-<button data-go="home">Kembali ke playlist</button>
-<h1 id="pname"></h1>
-<div id="tracks" style="display:contents"></div>
-</section>
-<section id="player" hidden>
-<button data-go="songs">Kembali ke daftar lagu</button>
-<div><h1 id="title"></h1><p>Lagu contoh</p></div>
-<div class="lyr" id="lyr"></div>
-<div class="bar"><div id="fill"></div></div>
-<div class="ctl"><button id="prev">Sebelumnya</button><button class="main" id="play">Jeda</button><button id="next">Berikutnya</button></div>
-</section>
+<section id="login"><h1>Lagumu, liriknya, satu tempat.</h1><p>Masuk dengan akun Spotify Premium kamu.</p><button class="main" id="connect">Hubungkan Spotify</button></section>
+<section id="home" hidden><h1>Playlist kamu</h1><div id="lists" style="display:contents"></div><button id="out">Keluar</button></section>
+<section id="songs" hidden><button data-go="home">Kembali ke playlist</button><h1 id="pname"></h1><div id="tracks" style="display:contents"></div></section>
+<section id="player" hidden><button data-go="songs">Kembali ke daftar lagu</button><div><h1 id="title"></h1><p id="artist"></p></div><div class="lyr" id="lyr"></div><div class="bar"><div id="fill"></div></div><div class="ctl"><button id="prev">Sebelumnya</button><button class="main" id="play">Jeda</button><button id="next">Berikutnya</button></div></section>
+<p id="msg" role="status" style="margin-top:16px"></p>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-const data=[
- ["Perjalanan malam","#a78bfa",["Lampu kota","Jalan pulang"]],
- ["Semangat kerja","#ffd166",["Pagi pertama","Langkah baru"]],
- ["Santai sore","#5eead4",["Teh hangat","Angin teras"]],
- ["Kenangan sekolah","#f9a8d4",["Bangku belakang","Bel pulang"]]];
-const lines=["Lampu kota mulai menyala","Kupulang membawa cerita","Pelan-pelan lelah mereda","Di jendela angin menyapa","Esok kita mulai lagi"];
-let list=0,song=0,t=0,playing=false;
-const show=id=>{document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);if(id!=="player")playing=false;scrollTo(0,0)};
-function row(name,sub,color,fn){const b=document.createElement("button");b.className="row";b.innerHTML=`<span class="art" style="background:${color}"></span><span><strong>${name}</strong><small>${sub}</small></span>`;b.onclick=fn;return b}
-data.forEach((p,i)=>$("lists").append(row(p[0],p[2].length+" lagu contoh",p[1],()=>{list=i;$("pname").textContent=p[0];$("tracks").replaceChildren(...p[2].map((s,j)=>row(s,"Ketuk untuk memutar",p[1],()=>start(j))));show("songs")})));
-function draw(){const i=Math.min(lines.length-1,Math.floor(t/4));$("lyr").replaceChildren(...[i-1,i,i+1].map(k=>{const d=document.createElement("div");d.textContent=lines[k]||"\u00a0";if(k===i)d.className="on";return d}));$("fill").style.width=t/(lines.length*4)*100+"%";$("play").textContent=playing?"Jeda":"Putar"}
-function start(j){const s=data[list][2];song=(j+s.length)%s.length;t=0;playing=true;$("title").textContent=s[song];show("player");draw()}
-$("connect").onclick=()=>show("home");
-$("play").onclick=()=>{playing=!playing;draw()};
-$("prev").onclick=()=>start(song-1);
-$("next").onclick=()=>start(song+1);
+const CLIENT_ID="a225673dacc943a483cf29d759c370ee";
+const REDIRECT=location.origin+location.pathname;
+const SCOPE="streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative";
+const $=id=>document.getElementById(id), say=t=>$("msg").textContent=t||"";
+const show=id=>{document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);say();scrollTo(0,0)};
+let player,device,cur,lines=[],synced=false,pos=0,at=0,paused=true,last=-2;
+
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function login(){
+  const v=b64(crypto.getRandomValues(new Uint8Array(64)));
+  const c=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));
+  const st=b64(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.v=v; sessionStorage.st=st;
+  location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:CLIENT_ID,response_type:"code",redirect_uri:REDIRECT,scope:SCOPE,state:st,code_challenge_method:"S256",code_challenge:c});
+}
+async function getToken(p){
+  const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",body:new URLSearchParams({client_id:CLIENT_ID,...p})});
+  const j=await r.json();
+  if(!r.ok){logout(false);throw new Error("Login gagal, silakan hubungkan lagi.")}
+  localStorage.at=j.access_token; localStorage.exp=Date.now()+(j.expires_in-60)*1000;
+  if(j.refresh_token)localStorage.rt=j.refresh_token;
+}
+async function token(){
+  if(Date.now()>+localStorage.exp)await getToken({grant_type:"refresh_token",refresh_token:localStorage.rt});
+  return localStorage.at;
+}
+function logout(reload=true){["at","rt","exp"].forEach(k=>localStorage.removeItem(k));if(reload)location.href=REDIRECT}
+async function api(path,method="GET",body){
+  const r=await fetch(path.startsWith("http")?path:"https://api.spotify.com/v1"+path,{method,headers:{Authorization:"Bearer "+await token()},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error("Spotify menolak permintaan (kode "+r.status+").");
+  const t=await r.text(); try{return JSON.parse(t)}catch{return null}
+}
+async function all(path){let out=[];while(path){const j=await api(path);out.push(...j.items);path=j.next}return out}
+
+function row(name,sub,img,fn){
+  const b=document.createElement("button");b.className="row";
+  const a=document.createElement(img?"img":"span");a.className="art";if(img){a.src=img;a.alt=""}else a.style.background="#a78bfa";
+  const w=document.createElement("span"),n=document.createElement("strong"),m=document.createElement("small");
+  n.textContent=name;m.textContent=sub;w.append(n,m);b.append(a,w);b.onclick=()=>Promise.resolve(fn()).catch(e=>say(e.message));return b;
+}
+async function home(){
+  show("home");
+  const p=await all("/me/playlists?limit=50");
+  $("lists").replaceChildren(...p.filter(Boolean).map(x=>row(x.name,((x.items||x.tracks)?.total??"")+" lagu",x.images?.[0]?.url,()=>open_(x))));
+}
+async function open_(p){
+  show("songs");$("pname").textContent=p.name;$("tracks").replaceChildren();say("Memuat lagu...");
+  let items;
+  try{items=await all("/playlists/"+p.id+"/items?limit=50")}
+  catch(e){return say("Lagu tidak bisa dibuka. Spotify hanya mengizinkan playlist buatanmu sendiri atau kolaborasi.")}
+  const tr=items.map(x=>x.item||x.track).filter(t=>t&&t.type==="track");
+  $("tracks").replaceChildren(...tr.map(t=>row(t.name,t.artists.map(a=>a.name).join(", "),t.album.images?.at(-1)?.url,async()=>{
+    player?.activateElement();
+    await api("/me/player/play"+(device?"?device_id="+device:""),"PUT",{context_uri:p.uri,offset:{uri:t.uri}});
+    setTrack(t);show("player");
+  })));
+  say();
+}
+async function setTrack(t){
+  if(cur===t.id)return;
+  cur=t.id;lines=[];last=-2;pos=0;at=Date.now();paused=false;
+  const artist=t.artists[0].name;
+  $("title").textContent=t.name;$("artist").textContent=t.artists.map(a=>a.name).join(", ");
+  note("Mencari lirik...");
+  try{
+    const r=await fetch("https://lrclib.net/api/search?"+new URLSearchParams({track_name:t.name,artist_name:artist}));
+    const list=await r.json();
+    if(cur!==t.id)return;
+    const near=list.filter(x=>Math.abs(x.duration-t.duration_ms/1000)<4);
+    const hit=near.find(x=>x.syncedLyrics)||near.find(x=>x.plainLyrics);
+    if(!hit)return note("Lirik belum tersedia untuk lagu ini.");
+    synced=!!hit.syncedLyrics;
+    lines=(hit.syncedLyrics||hit.plainLyrics).split("\n").map(l=>{const m=l.match(/^\[(\d+):([\d.]+)\]\s*(.*)/);return m?{t:(+m[1]*60+ +m[2])*1000,x:m[3]||"\u266a"}:{t:0,x:l}});
+    if(!synced){$("lyr").style.overflow="auto";$("lyr").style.justifyContent="flex-start";$("lyr").replaceChildren(...lines.map(l=>line(l.x)))}
+    else{$("lyr").style.overflow="hidden";$("lyr").style.justifyContent="center";last=-2}
+  }catch{note("Lirik gagal dimuat.")}
+}
+function line(x,on){const d=document.createElement("div");d.textContent=x||"\u00a0";if(on)d.className="on";return d}
+function note(x){$("lyr").replaceChildren(line(x))}
+setInterval(()=>{
+  const now=pos+(paused?0:Date.now()-at);
+  $("play").textContent=paused?"Putar":"Jeda";
+  if(player?.dur)$("fill").style.width=Math.min(100,now/player.dur*100)+"%";
+  if(!synced||!lines.length)return;
+  let i=-1;while(i+1<lines.length&&lines[i+1].t<=now)i++;
+  if(i!==last){last=i;$("lyr").replaceChildren(...[i-1,i,i+1].map(k=>line(lines[k]?.x,k===i&&k>=0)))}
+},250);
+
+window.onSpotifyWebPlaybackSDKReady=()=>{
+  if(!localStorage.rt)return;
+  player=new Spotify.Player({name:"SokMusic",getOAuthToken:cb=>token().then(cb)});
+  player.addListener("ready",e=>device=e.device_id);
+  player.addListener("account_error",()=>say("Pemutaran butuh Spotify Premium."));
+  player.addListener("initialization_error",()=>say("Browser ini tidak bisa memutar langsung. Buka aplikasi Spotify, lalu pilih lagu di sini."));
+  player.addListener("player_state_changed",s=>{
+    if(!s)return;
+    const t=s.track_window.current_track;
+    if(t)setTrack({...t,duration_ms:s.duration});
+    pos=s.position;at=Date.now();paused=s.paused;player.dur=s.duration;
+  });
+  player.connect();
+};
+$("connect").onclick=login;
+$("out").onclick=()=>logout();
+$("play").onclick=()=>player?.togglePlay();
+$("prev").onclick=()=>player?.previousTrack();
+$("next").onclick=()=>player?.nextTrack();
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
-setInterval(()=>{if(!playing)return;t++;if(t>=lines.length*4)start(song+1);else draw()},1000);
+(async()=>{
+  const q=new URLSearchParams(location.search);
+  if(q.get("code")&&q.get("state")===sessionStorage.st){
+    history.replaceState(null,"",REDIRECT);
+    await getToken({grant_type:"authorization_code",code:q.get("code"),redirect_uri:REDIRECT,code_verifier:sessionStorage.v});
+  }else if(q.get("error"))say("Izin Spotify dibatalkan.");
+  if(localStorage.rt){
+    await home();
+    const s=document.createElement("script");s.src="https://sdk.scdn.co/spotify-player.js";document.body.append(s);
+  }
+})().catch(e=>say(e.message));
 </script>
 </body>
 </html>
