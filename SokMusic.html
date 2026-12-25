@@ -50,6 +50,18 @@ body.login{background-color:#1c1815;background-image:linear-gradient(transparent
 #login h1{font-size:2.6rem}
 #connect{background:#d9ccbb;color:#211c17;box-shadow:0 4px 12px rgba(0,0,0,.35);border-radius:14px;letter-spacing:.06em}
 #connect:active{background:#c6b8a6;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+#mini{display:flex;align-items:stretch;gap:14px;padding:0;overflow:hidden;border-radius:14px;background:linear-gradient(100deg,#343437,#414145);border-top:1px solid #5a5a60;border-bottom:4px solid #19191b;box-shadow:0 14px 28px rgba(0,0,0,.6)}
+#mini button{box-shadow:none;background:none;padding:0;border-radius:8px}
+#mini #mopen{width:112px;flex:none;border-radius:0}
+#mart{width:100%;height:100%;object-fit:cover;display:block}
+.mbody{flex:1;min-width:0;padding:10px 14px 4px 0}
+.mbody small,.mbody strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mbody small{color:#c9c5ba;font-size:.8rem}
+.mbody strong{color:#f5f2e8;font-size:1.1rem}
+#mseek{width:100%;height:24px;margin:0;accent-color:#e6e2d6}
+.mctl{display:flex;justify-content:center;gap:20px}
+#mini .mctl button{width:48px;min-height:44px;color:#e6e2d6;font-size:1.1rem}
+main{padding-bottom:180px}
 </style>
 </head>
 <body class="login">
@@ -62,7 +74,7 @@ body.login{background-color:#1c1815;background-image:linear-gradient(transparent
 <div class="center"><h1 id="title"></h1><p id="artist"></p></div>
 <div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu"><div class="time"><span id="now">0:00</span><span id="left">-0:00</span></div></div>
 <div class="wheel"><button id="shuf" aria-label="Acak" aria-pressed="false">&#8644;</button><button id="prev" aria-label="Sebelumnya">&#9198;&#xFE0E;</button><button id="mode">Lirik</button><button id="next" aria-label="Berikutnya">&#9197;&#xFE0E;</button><button id="play" aria-label="Putar atau jeda">&#9199;&#xFE0E;</button></div></section>
-<button id="mini" hidden><img class="art" id="mart" alt=""><span id="mtitle"></span><b>Buka</b></button>
+<div id="mini" hidden><button id="mopen" aria-label="Buka pemutar"><img id="mart" alt=""></button><div class="mbody"><small id="martist"></small><strong id="mtitle"></strong><input id="mseek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu"><div class="mctl"><button id="mprev" aria-label="Sebelumnya">&#9194;&#xFE0E;</button><button id="mplay" aria-label="Putar atau jeda">&#10074;&#10074;</button><button id="mnext" aria-label="Berikutnya">&#9193;&#xFE0E;</button></div></div></div>
 <p id="msg" role="status" style="margin-top:16px"></p>
 </main>
 <script>
@@ -130,7 +142,7 @@ async function setTrack(t){
   cur=t.id;lines=[];last=-2;pos=0;at=Date.now();paused=false;
   const artist=t.artists[0].name;
   const img=[...(t.album.images||[])].sort((a,b)=>(b.width||0)-(a.width||0))[0]?.url||"";
-  $("cover").src=img;$("mart").src=img;$("mtitle").textContent=t.name;
+  $("cover").src=img;$("mart").src=img;$("mtitle").textContent=t.name;$("martist").textContent=t.artists.map(a=>a.name).join(", ");
   $("title").textContent=t.name;$("artist").textContent=t.artists.map(a=>a.name).join(", ");
   note("Mencari lirik...");
   try{
@@ -151,7 +163,7 @@ function note(x){$("lyr").replaceChildren(line(x))}
 setInterval(()=>{
   const now=pos+(paused?0:Date.now()-at);
   document.querySelectorAll("#tracks .row").forEach(r=>r.classList.toggle("on",r.dataset.id===cur));
-  if(player?.dur){const n=Math.min(now,player.dur);if(!seeking){$("seek").value=n/player.dur*1000;$("now").textContent=fmt(n);$("left").textContent="-"+fmt(player.dur-n)}}
+  if(player?.dur){const n=Math.min(now,player.dur);$("mplay").textContent=paused?"\u25B6\uFE0E":"\u275A\u275A";if(!seeking){$("mseek").value=n/player.dur*1000;$("seek").value=n/player.dur*1000;$("now").textContent=fmt(n);$("left").textContent="-"+fmt(player.dur-n)}}
   if(!synced||!lines.length)return;
   let i=-1;while(i+1<lines.length&&lines[i+1].t<=now)i++;
   if(i!==last){last=i;$("lyr").replaceChildren(...[i-1,i,i+1].map(k=>line(lines[k]?.x,k===i&&k>=0)))}
@@ -176,7 +188,12 @@ $("out").onclick=()=>logout();
 $("play").onclick=()=>player?.togglePlay();
 $("prev").onclick=()=>player?.previousTrack();
 $("next").onclick=()=>player?.nextTrack();
-$("mini").onclick=()=>show("player");
+$("mopen").onclick=()=>show("player");
+$("mprev").onclick=()=>player?.previousTrack();
+$("mplay").onclick=()=>player?.togglePlay();
+$("mnext").onclick=()=>player?.nextTrack();
+$("mseek").oninput=()=>seeking=true;
+$("mseek").onchange=()=>{seeking=false;if(player?.dur)player.seek(Math.round($("mseek").value/1000*player.dur))};
 $("mode").onclick=()=>{const l=$("lyr").hidden;$("lyr").hidden=!l;$("cover").hidden=l;$("mode").textContent=l?"Sampul":"Lirik";last=-2};
 $("shuf").onclick=()=>api("/me/player/shuffle?state="+!shuffle+(device?"&device_id="+device:""),"PUT").then(()=>{shuffle=!shuffle;$("shuf").setAttribute("aria-pressed",shuffle)}).catch(e=>say(e.message));
 $("seek").oninput=()=>seeking=true;
