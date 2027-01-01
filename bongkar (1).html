@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Input Bongkar FAME</title>
+<style>
+:root{--bg:#dfe8f4;--c:#f7faff;--t:#14233d;--b:#1f6fe5;--s:#a9bad3;--h:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121b2b;--c:#1c2940;--t:#e8f0ff;--b:#3d86f5;--s:#070b13;--h:#30415f}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:520px;padding:14px;background:var(--bg);color:var(--t);font:15px system-ui,sans-serif}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--c);border-radius:18px;padding:14px;margin-bottom:14px;box-shadow:0 6px 14px var(--s),inset 0 2px 0 var(--h)}
+label{display:block;font-size:12px;font-weight:600;margin-top:8px}
+input,textarea{width:100%;padding:9px;border:0;border-radius:10px;background:var(--bg);color:var(--t);font:inherit;box-shadow:inset 0 2px 5px var(--s)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+button{border:0;border-radius:99px;padding:10px 16px;margin:10px 6px 0 0;font:600 14px system-ui;color:#fff;background:linear-gradient(#5aa0ff,var(--b));box-shadow:0 4px 0 #12489b,inset 0 1px 0 #ffffff80}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #12489b}
+pre{white-space:pre-wrap;font-size:12px}#msg{min-height:20px;font-weight:600}
+</style></head><body>
+<h1>Input Bongkar FAME</h1>
+<div class="card"><label for="photo">Foto tiket (kolom terisi sendiri)</label><input type="file" id="photo" accept="image/*">
+<details><summary>Pengaturan (isi sekali)</summary><label for="key">API key Gemini</label><input type="password" id="key"><label for="model">Model</label><input id="model"></details>
+<details><summary>Cadangan: tempel teks</summary><label for="raw">Tempel teks tiket (dari Google Lens)</label>
+<textarea id="raw" rows="5"></textarea><button id="parse">Isi otomatis</button></details></div>
+<div class="card"><div class="g" id="f"></div><button id="save">Simpan</button><button id="copy">Salin WA</button><button id="clear">Kosongkan</button><div id="msg" role="status"></div></div>
+<div class="card"><label for="day">Riwayat tanggal</label><input type="date" id="day"><button id="all">Salin semua</button><div id="list"></div></div>
+<script>
+const K=['No','Nopol','No.Doc','Qty','SD','ST','SB','D/T','SealDepo','SealPabrik','Nama','Transport','Cuaca','Jam','Gross','Tare'];
+const $=i=>document.getElementById(i),E={};
+K.forEach(k=>{const d=document.createElement('div');d.innerHTML='<label>'+k+'</label>';const i=document.createElement('input');i.setAttribute('aria-label',k);if(k==='Jam')i.placeholder='01:20 - 01:45';if(k.startsWith('Seal')){d.style.gridColumn='1/-1';i.inputMode='decimal'}d.append(i);$('f').append(d);E[k]=i});
+const num=s=>+String(s).replace(/[.\s]/g,'').split(',')[0]||0;
+const say=t=>$('msg').textContent=t;
+function seal(first,n){const m=first.trim().match(/^\d+$/);if(!m||n<2)return first;const w=first.trim(),tail=+w.slice(-2);let r=w;for(let i=1;i<n;i++)r+='.'+String((tail+i)%100).padStart(2,'0');return r}
+const isSAL=()=>E.Transport.value.trim().toUpperCase()==='SAL';
+function seals(){const t=E.Transport.value.trim().toLowerCase(),q=num(E.Qty.value);
+E.SealDepo.value=seal(E.SealDepo.value,isSAL()&&q?(q>38000?4:3):4);
+if(isSAL())E.SealPabrik.value=seal(E.SealPabrik.value,10);else if(t==='mandiri')E.SealPabrik.value=seal(E.SealPabrik.value,4)}
+['SealDepo','SealPabrik'].forEach(k=>E[k].onchange=seals);
+function parse(){const L=$('raw').value.split('\n').map(s=>s.trim()).filter(Boolean),all=L.join('\n');
+const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const r=L[i].slice(m.index+m[0].length).replace(/^[\s:.=\-]+/,'');return r||(L[i+1]||'').replace(/^[:\s]+/,'')}}return''};
+const set=(k,v)=>{if(v)E[k].value=v};
+const n=v=>(v.match(/\d[\d.,]*/)||[''])[0];
+set('Nopol',(all.match(/\b[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{1,3}\b(?=\s*$)/m)||[])[0]||get(/no\.?\s*pol(isi)?\b|nopol|vehicle( no)?|no\.?\s*kendaraan/i));
+set('No.Doc',(all.match(/\b[A-Z]{3}\d{6,8}\b/)||[])[0]);
+set('Qty',n(get(/\b(qty|quantity|volume|jumlah liter)\b/i)));
+['SD','ST','SB'].forEach(k=>set(k,n(get(new RegExp('^'+k+'\\b','i')))));
+set('Gross',n(get(/\b(gross|bruto)\b/i)));set('Tare',n(get(/\btare?a?\b/i)));
+set('Nama',get(/\b(nama\s*(supir|sopir|pengemudi)?|driver( name)?|supir|sopir)\b/i));
+const tr=get(/\b(transport(er|ir)?|ekspedisi|angkutan)\b/i)||all;
+if(/argo\s*logisti[kc]/i.test(tr))E.Transport.value='SAL';else if(/mandiri|perkasa utama/i.test(tr))E.Transport.value='Mandiri';
+set('SealPabrik',(all.match(/\b\d{6,8}(\.\d{2})+/)||[])[0]);
+seals();say('Terisi. Cek lagi, lalu lengkapi yang kosong.')}
+$('parse').onclick=parse;
+['key','model'].forEach(k=>{try{$(k).value=localStorage.getItem('g_'+k)||''}catch(e){}$(k).onchange=()=>{try{localStorage.setItem('g_'+k,$(k).value.trim())}catch(e){}}});
+$('model').value=$('model').value||'gemini-3.5-flash-lite';
+const ASK='Baca foto tiket timbang atau surat jalan FAME ini, termasuk tulisan tangan. Balas hanya JSON dengan kunci: '+K.slice(1).join(', ')+'. Isi "" bila tidak terlihat atau tidak terbaca, jangan menebak. No.Doc seperti ANS7465573. Qty, Gross, Tare hanya angka. Transport: "SAL" bila memuat argo logistik; "Mandiri" bila memuat Mandiri, Jaya, Perkasa atau Utama; selain itu tulis apa adanya. SealPabrik seperti 0130703.04.05.06; SealDepo seperti 00380253.54.55.56. Kosongkan Jam.';
+$('photo').onchange=async ev=>{const file=ev.target.files[0];if(!file)return;const key=$('key').value.trim();if(!key)return say('Isi API key di Pengaturan dulu.');reset();say('Membaca foto...');
+try{const img=await createImageBitmap(file),z=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*z;c.height=img.height*z;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+$('model').value.trim()+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:ASK},{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+const j=await res.json();if(!res.ok)throw Error(res.status===429?'Batas gratis tercapai, coba lagi nanti.':j.error.message);
+let o=JSON.parse(j.candidates[0].content.parts[0].text);if(Array.isArray(o))o=o[0];
+K.slice(1).forEach(k=>{if(o[k])E[k].value=String(o[k])});seals();say('Terisi. Cek angka dan seal, isi Jam, lalu Simpan.')}
+catch(e){say('Gagal membaca: '+e.message)}ev.target.value=''};
+const KEY='bongkarFame';let data=[];try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){say('Gagal menyimpan di browser ini.');return false}};
+const now=new Date();$('day').value=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const text=r=>K.filter(k=>k!=='No').map(k=>k.padEnd(11)+': '+(r[k]||'')).join('\n');
+const wa=r=>(r.No?'No. '+r.No+'\n':'')+text(r);
+const send=s=>navigator.clipboard.writeText('```\n'+s+'\n```').then(()=>say('Tersalin.'),()=>say('Gagal menyalin.'));
+const cur=()=>Object.fromEntries(K.map(k=>[k,E[k].value.trim()]));
+const rows=()=>data.filter(r=>r.day===$('day').value).sort((a,b)=>num(a.No)-num(b.No));
+function draw(){const R=rows();$('list').innerHTML='<p>'+R.length+' mobil</p>';R.forEach(r=>{const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('pre');s.textContent=(r.No||'-')+'. '+r.Nopol+', '+r.Qty;p.textContent=text(r);d.append(s,p);
+[['Edit',()=>{K.forEach(k=>E[k].value=r[k]||'');edit=r.id;scrollTo(0,0)}],['Hapus',()=>{if(d.dataset.y){data=data.filter(x=>x!==r);store();draw()}else{d.dataset.y=1;say('Ketuk Hapus sekali lagi.')}}]].forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;d.append(b)});$('list').append(d)})}
+let edit=null;
+function reset(){K.forEach(k=>E[k].value='');$('raw').value='';edit=null;E.No.value=rows().reduce((m,r)=>Math.max(m,num(r.No)),0)+1}
+$('save').onclick=()=>{seals();if(!E.Nopol.value.trim())return say('Isi Nopol dulu.');const old=data.find(r=>r.id===edit),r={...cur(),id:edit||Date.now(),day:old?old.day:$('day').value};data=data.filter(x=>x.id!==r.id).concat(r);if(store()){reset();draw();say('Tersimpan.')}};
+$('copy').onclick=()=>send(wa(cur()));
+$('all').onclick=()=>rows().length?send(rows().map(wa).join('\n\n')):say('Belum ada data.');
+$('clear').onclick=reset;$('day').onchange=()=>{draw();reset()};draw();reset();
+</script></body></html>
